@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Poker Insurance Calculator v2.1 — 黑金 · 图形选牌</title>
+<style>
+:root{
+  --bg:#0b0b0b; --card:#0f0f10; --gold:#d4af37; --muted:#bdbdbd;
+  --white: #fff; --red:#e25555; --green:#5ec07a;
+  font-family: "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+html,body{height:100%;background:radial-gradient(circle at 10% 10%, rgba(212,175,55,0.03), transparent 10%), var(--bg);margin:0;color:#fff}
+.container{max-width:1100px;margin:18px auto;padding:20px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border:1px solid rgba(212,175,55,0.12);box-shadow:0 6px 30px rgba(0,0,0,0.6);border-radius:12px}
+.header{display:flex;gap:16px;align-items:center}
+.logo{width:64px;height:64px;border-radius:10px;background:linear-gradient(135deg,#111,#1a1a1a);display:flex;align-items:center;justify-content:center;border:1px solid rgba(212,175,55,0.14)}
+.logo b{color:var(--gold);font-size:22px}
+h1{margin:0;font-size:20px;color:var(--gold)}
+.lead{color:var(--muted);margin-top:6px}
+.layout{display:grid;grid-template-columns:360px 1fr;gap:18px;margin-top:18px}
+.sidebar{background:var(--card);padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.02)}
+.main{background:var(--card);padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.02)}
+.sectionTitle{color:var(--gold);margin:6px 0 10px}
+.deck{display:block;gap:6px;max-height:360px;overflow:auto;padding-right:6px}
+.suitRow{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.suitBtn{padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);cursor:pointer;background:transparent;color:var(--muted);font-weight:700}
+.suitBtn.active{border-color:var(--gold);color:var(--gold)}
+.cardGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.cardTile{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:10px;border-radius:8px;text-align:center;border:1px solid rgba(255,255,255,0.04);cursor:pointer}
+.cardTile.disabled{opacity:0.18;cursor:not-allowed}
+.cardRank{font-size:18px;font-weight:800}
+.cardSuit{font-size:20px;margin-top:6px}
+.controls{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+input[type="number"], select{padding:8px;border-radius:6px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:#fff}
+button{background:transparent;border:1px solid var(--gold);color:var(--gold);padding:8px 10px;border-radius:8px;cursor:pointer;font-weight:600}
+button.secondary{border-color:rgba(255,255,255,0.06);color:var(--muted)}
+.playerRow{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.playerCard{background:rgba(255,255,255,0.02);border-radius:6px;padding:6px 8px;border:1px solid rgba(255,255,255,0.03)}
+.small{font-size:13px;color:var(--muted)}
+.result{margin-top:12px;padding:12px;border-radius:8px;background:linear-gradient(180deg, rgba(212,175,55,0.03), rgba(255,255,255,0.01));border:1px solid rgba(212,175,55,0.08)}
+.footer{margin-top:10px;color:var(--muted);text-align:right;font-size:13px}
+.suitIcon{font-size:20px;margin-right:6px}
+.rank{color:var(--gold);font-weight:700}
+.legend{display:flex;gap:8px;align-items:center;margin-top:6px}
+.badge{padding:6px 8px;border-radius:6px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.03)}
+@media (max-width:980px){ .layout{grid-template-columns:1fr} .cardGrid{grid-template-columns:repeat(5,1fr)} }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="logo"><b>INS</b></div>
+    <div>
+      <h1>Poker Insurance Calculator v2.1 · 黑金（图形选牌）</h1>
+      <div class="lead">像手机 app 那样点选牌：先选择目标（你 / 对手 / 公共牌），再选择花色并点牌。支持最多 9 名对手、一键随机发牌并显示每位玩家胜率。</div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="sidebar">
+      <div class="sectionTitle">目标选择</div>
+      <div class="small">先选择你要分配的目标，再在下方选牌。</div>
+      <div style="height:8px"></div>
+      <select id="targetSelect" style="width:100%;padding:8px;border-radius:6px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:#fff">
+        <option value="hero">你（Hero）</option>
+      </select>
+
+      <div style="height:10px"></div>
+      <div class="sectionTitle">已选牌（点击可移除）</div>
+      <div id="selectionArea"></div>
+
+      <div style="height:10px"></div>
+      <div class="sectionTitle">操作</div>
+      <div class="controls">
+        <button id="randBtn" class="secondary">一键随机发牌（测试）</button>
+        <button id="clearBtn" class="secondary">清空所有选牌</button>
+        <button id="undoBtn" class="secondary">撤销</button>
+      </div>
+
+      <div style="height:12px"></div>
+      <div class="sectionTitle">设置</div>
+      <div class="small">阶段 / 模拟次数 / 抽水 / 保额</div>
+      <div style="height:8px"></div>
+      <div class="controls">
+        <select id="stageSelect">
+          <option value="flop">Flop 已发（计算 Turn+River）</option>
+          <option value="turn">Turn 已发（计算 River）</option>
+          <option value="pre">翻前（计算 Flop+Turn+River）</option>
+        </select>
+        <input id="iters" type="number" min="200" max="20000" value="2000" />
+      </div>
+      <div style="height:8px"></div>
+      <div class="controls">
+        <label class="small">抽水 r %</label>
+        <input id="rake" type="number" min="0" max="100" value="10" />
+        <label class="small">保额 %</label>
+        <input id="insPct" type="number" min="0" max="100" value="100" />
+      </div>
+
+      <div style="height:10px"></div>
+      <div class="sectionTitle">说明</div>
+      <div class="small">点击左侧目标栏切换要分配的玩家或公共牌，再在下方选择花色并点击牌进行分配。已被选的牌会变灰并不可用。</div>
+    </div>
+
+    <div class="main">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div class="sectionTitle">牌面选择盘（像你给的截图）</div>
+          <div class="small">先选择目标 → 选择花色 → 点击牌</div>
+        </div>
+        <div class="legend">
+          <div class="badge small">支持最多 9 名对手</div>
+          <div class="badge small">默认 2000 次模拟</div>
+        </div>
+      </div>
+
+      <div style="height:8px"></div>
+
+      <div class="suitRow">
+        <button class="suitBtn active" data-suit="s"><span class="suitIcon">♠</span>黑桃</button>
+        <button class="suitBtn" data-suit="h"><span class="suitIcon">♥</span>红心</button>
+        <button class="suitBtn" data-suit="c"><span class="suitIcon">♣</span>梅花</button>
+        <button class="suitBtn" data-suit="d"><span class="suitIcon">♦</span>方块</button>
+      </div>
+
+      <div class="deck">
+        <div class="cardGrid" id="cardGrid"></div>
+      </div>
+
+      <div style="height:12px"></div>
+
+      <div class="controls" style="align-items:flex-start">
+        <button id="runBtn">运行模拟（Monte Carlo）</button>
+        <button id="outsBtn" class="secondary">计算 Outs（枚举）</button>
+        <button id="resetBtn" class="secondary">重置界面</button>
+        <div style="margin-left:12px">
+          <div class="small">底池 P</div>
+          <input id="pot" type="number" min="0" step="0.01" value="10000" />
+        </div>
+      </div>
+
+      <div class="result" id="resultBox" style="display:none">
+        <div><span class="small">你的胜率：</span> <span id="winPct" class="rank">0.00%</span></div>
+        <div style="height:8px"></div>
+        <div class="small">每位玩家估算胜率：</div>
+        <div id="playerWins" style="margin-top:6px"></div>
+        <div style="height:8px"></div>
+        <div class="small">Outs（示例最多显示前12张）</div>
+        <div id="outsBox" class="small" style="margin-top:6px"></div>
+        <div style="height:8px"></div>
+        <div class="small">保险建议：</div>
+        <div id="insCost" style="font-weight:700;color:var(--gold);margin-top:6px">￥0.00</div>
+        <div id="insBreak" class="small" style="margin-top:6px;color:var(--muted)"></div>
+      </div>
+
+      <div style="height:12px"></div>
+      <div class="footer">版本 2.1 · 黑金 UI</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Utility constants
+const RANKS = ['A','K','Q','J','T','9','8','7','6','5','4','3','2'];
+const RANK_VALUES = {'2':2,'3':3,'4':4,'5':5,'6':6,'7':7,'8':8,'9':9,'T':10,'J':11,'Q':12,'K':13,'A':14};
+const SUITS = {s:'♠', h:'♥', c:'♣', d:'♦'};
+
+// Data model
+let selected = { hero: [], board: [], players: {} };
+const MAX_OPP = 9;
+for(let i=1;i<=MAX_OPP;i++) selected.players['p'+i]=[];
+let used = new Set();
+let currentSuit = 's';
+
+// Build target select options
+const targetSelect = document.getElementById('targetSelect');
+function buildTargets(){
+  targetSelect.innerHTML='';
+  const optHero = document.createElement('option'); optHero.value='hero'; optHero.textContent='你（Hero）'; targetSelect.appendChild(optHero);
+  for(let i=1;i<=MAX_OPP;i++){
+    const o = document.createElement('option'); o.value='p'+i; o.textContent = '对手 ' + i; targetSelect.appendChild(o);
+  }
+  const ob = document.createElement('option'); ob.value='board'; ob.textContent='公共牌（依次填）'; targetSelect.appendChild(ob);
+}
+buildTargets();
+
+// Render selection summary area
+function renderSelectionArea(){
+  const area = document.getElementById('selectionArea');
+  area.innerHTML='';
+  const heroDiv = document.createElement('div'); heroDiv.className='playerRow';
+  heroDiv.innerHTML = `<div class="playerCard"><strong>你 (Hero)</strong>:</div><div class="playerCard small">${selected.hero.map(c=>cardText(c)).join(' ') || '<span style="opacity:0.6">未选</span>'}</div>`;
+  area.appendChild(heroDiv);
+  for(let i=1;i<=MAX_OPP;i++){
+    const p = selected.players['p'+i];
+    const d = document.createElement('div'); d.className='playerRow';
+    d.innerHTML = `<div class="playerCard"><strong>对手 ${i}</strong>:</div><div class="playerCard small">${p.map(c=>cardText(c)).join(' ') || '<span style="opacity:0.6">未选</span>'}</div>`;
+    area.appendChild(d);
+  }
+  const boardDiv = document.createElement('div'); boardDiv.className='playerRow';
+  boardDiv.innerHTML = `<div class="playerCard"><strong>公共牌</strong>:</div><div class="playerCard small">${selected.board.map(c=>cardText(c)).join(' ') || '<span style="opacity:0.6">未发</span>'}</div>`;
+  area.appendChild(boardDiv);
+
+  // make cards removable by clicking them in the display
+  // build remove buttons
+  const rem = document.createElement('div'); rem.style.marginTop='8px';
+  rem.innerHTML = `<button id="removeAll" class="secondary">移除所有牌</button> <button id="undo" class="secondary">撤销</button>`;
+  area.appendChild(rem);
+  document.getElementById('removeAll').onclick = ()=>{ clearAll(); };
+  document.getElementById('undo').onclick = ()=>{ undoOne(); };
+}
+
+// Card text display like "A♠"
+function cardText(code){
+  if(!code) return '--';
+  const r = code[0]; const s = code[1];
+  return r + SUITS[s];
+}
+
+// Build card grid for currentSuit
+function buildCardGrid(){
+  const grid = document.getElementById('cardGrid');
+  grid.innerHTML='';
+  for(const r of RANKS){
+    const code = r + currentSuit;
+    const tile = document.createElement('div');
+    tile.className = 'cardTile' + (used.has(code)? ' disabled' : '');
+    tile.dataset.card = code;
+    tile.innerHTML = `<div class="cardRank">${r}</div><div class="cardSuit">${SUITS[currentSuit]}</div>`;
+    tile.onclick = ()=>{
+      if(used.has(code)) return;
+      selectCard(code);
+    };
+    grid.appendChild(tile);
+  }
+  renderSelectionArea();
+}
+
+// Select a card for the currently selected target
+function selectCard(code){
+  const tgt = targetSelect.value;
+  if(used.has(code)) return;
+  if(tgt==='hero'){
+    if(selected.hero.length>=2){ alert('你只能有两张底牌'); return; }
+    selected.hero.push(code); used.add(code);
+  } else if(tgt==='board'){
+    if(selected.board.length>=5){ alert('公共牌最多5张'); return; }
+    selected.board.push(code); used.add(code);
+  } else {
+    const arr = selected.players[tgt];
+    if(arr.length>=2){ alert('每位对手最多两张底牌'); return; }
+    arr.push(code); used.add(code);
+  }
+  buildCardGrid();
+}
+
+// Undo one (last added)
+function undoOne(){
+  // remove last added across board, hero, players (reverse order of addition not tracked; we'll remove last found)
+  // Better: remove last from board, hero, then players descending
+  const arrays = [selected.board, selected.hero];
+  for(let i=MAX_OPP;i>=1;i--) arrays.push(selected.players['p'+i]);
+  for(const arr of arrays){
+    if(arr.length>0){
+      const c = arr.pop();
+      used.delete(c);
+      buildCardGrid();
+      return;
+    }
+  }
+  buildCardGrid();
+}
+
+// clear all
+function clearAll(){
+  selected = { hero: [], board: [], players: {} };
+  for(let i=1;i<=MAX_OPP;i++) selected.players['p'+i]=[];
+  used = new Set();
+  buildCardGrid();
+}
+
+// Random deal helper
+function randomDeal(){
+  clearAll();
+  const deck = fullDeck();
+  // shuffle
+  for(let i=deck.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); const t=deck[i]; deck[i]=deck[j]; deck[j]=t; }
+  let idx=0;
+  // hero 2
+  selected.hero.push(deck[idx++]); selected.hero.push(deck[idx++]);
+  // deal up to MAX_OPP opponents 2 cards each, but only assign until 9 or less; we'll assign all 9 to showcase
+  for(let i=1;i<=MAX_OPP;i++){
+    selected.players['p'+i].push(deck[idx++]); selected.players['p'+i].push(deck[idx++]);
+  }
+  // board: depending on stage: if flop -> 3 visible, turn -> 4, pre -> 0; but we will show flop by default 3 cards
+  const stage = document.getElementById('stageSelect').value;
+  if(stage==='flop'){ selected.board.push(deck[idx++]); selected.board.push(deck[idx++]); selected.board.push(deck[idx++]); }
+  else if(stage==='turn'){ selected.board.push(deck[idx++]); selected.board.push(deck[idx++]); selected.board.push(deck[idx++]); selected.board.push(deck[idx++]); }
+  // else pre -> no board
+  // mark used
+  for(const c of selected.hero) used.add(c);
+  for(let i=1;i<=MAX_OPP;i++) for(const c of selected.players['p'+i]) used.add(c);
+  for(const c of selected.board) used.add(c);
+  buildCardGrid();
+}
+
+// Full deck builder
+function fullDeck(){
+  const out=[];
+  for(const s of Object.keys(SUITS)){
+    for(const r of RANKS) out.push(r + s);
+  }
+  return out;
+}
+
+// Event: suit buttons
+document.querySelectorAll('.suitBtn').forEach(b=>{
+  b.addEventListener('click', ()=>{
+    document.querySelectorAll('.suitBtn').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    currentSuit = b.dataset.suit;
+    buildCardGrid();
+  });
+});
+
+// Wire up control buttons
+document.getElementById('randBtn').onclick = ()=>{ randomDeal(); renderSelectionArea(); };
+document.getElementById('clearBtn').onclick = ()=>{ clearAll(); };
+document.getElementById('undoBtn').onclick = ()=>{ undoOne(); };
+document.getElementById('resetBtn').onclick = ()=>{ clearAll(); document.getElementById('resultBox').style.display='none'; document.getElementById('pot').value=10000; document.getElementById('iters').value=2000; document.getElementById('rake').value=10; document.getElementById('insPct').value=100; document.getElementById('stageSelect').value='flop'; };
+buildCardGrid();
+renderSelectionArea();
+
+// ----- Hand evaluation (same approach as prior version, simplified but OK for quick MC) -----
+function rankValue(r){ return RANK_VALUES[r]; }
+
+function comb5(arr){
+  const out=[]; const n=arr.length;
+  for(let i=0;i<n;i++) for(let j=i+1;j<n;j++) for(let k=j+1;k<n;k++) for(let l=k+1;l<n;l++) for(let m=l+1;m<n;m++) out.push([arr[i],arr[j],arr[k],arr[l],arr[m]]);
+  return out;
+}
+
+function evaluate5(cards){
+  const ranks = cards.map(c=>rankValue(c[0])).sort((a,b)=>b-a);
+  const suits = cards.map(c=>c[1]);
+  const counts = {}; for(const r of ranks) counts[r]=(counts[r]||0)+1;
+  const uniqueRanks = Object.keys(counts).map(x=>parseInt(x)).sort((a,b)=>b-a);
+  const isFlush = suits.every(s=>s===suits[0]);
+  // straight detection (including wheel)
+  const uniqDesc = [...new Set(ranks)].sort((a,b)=>b-a);
+  const rset = new Set(uniqDesc);
+  let isStraight=false, topStraight=0;
+  for(let i=14;i>=5;i--){
+    let ok=true;
+    for(let k=0;k<5;k++){
+      const need = i - k;
+      if(!rset.has(need)) { ok=false; break; }
+    }
+    if(ok){ isStraight=true; topStraight=i; break; }
+  }
+  if(!isStraight){
+    const wheel = [14,5,4,3,2];
+    if(wheel.every(v=>rset.has(v))){ isStraight=true; topStraight=5; }
+  }
+  const countVals = Object.values(counts).sort((a,b)=>b-a);
+  if(isStraight && isFlush) return [8, topStraight];
+  if(countVals[0]===4){ const four = parseInt(Object.keys(counts).find(k=>counts[k]===4)); const kick = Math.max(...Object.keys(counts).filter(k=>counts[k]!=4).map(x=>parseInt(x))); return [7,four,kick]; }
+  if(countVals[0]===3 && countVals[1]===2){ const t=parseInt(Object.keys(counts).find(k=>counts[k]===3)); const p=parseInt(Object.keys(counts).find(k=>counts[k]===2)); return [6,t,p]; }
+  if(isFlush) return [5, ...ranks];
+  if(isStraight) return [4, topStraight];
+  if(countVals[0]===3){ const t=parseInt(Object.keys(counts).find(k=>counts[k]===3)); const ks = Object.keys(counts).filter(k=>counts[k]!==3).map(x=>parseInt(x)).sort((a,b)=>b-a); return [3,t,...ks]; }
+  if(countVals[0]===2 && countVals[1]===2){ const pairs = Object.keys(counts).filter(k=>counts[k]===2).map(x=>parseInt(x)).sort((a,b)=>b-a); const k = parseInt(Object.keys(counts).find(k=>counts[k]===1)); return [2,pairs[0],pairs[1],k]; }
+  if(countVals[0]===2){ const p = parseInt(Object.keys(counts).find(k=>counts[k]===2)); const ks = Object.keys(counts).filter(k=>counts[k]!==2).map(x=>parseInt(x)).sort((a,b)=>b-a); return [1,p,...ks]; }
+  return [0, ...ranks];
+}
+
+function bestHandOfSeven(cards7){
+  const combos = comb5(cards7);
+  let best = null;
+  for(const c of combos){
+    const sc = evaluate5(c);
+    if(!best) best = sc;
+    else {
+      for(let i=0;i<Math.max(sc.length,best.length);i++){
+        const a = sc[i]||0, b = best[i]||0;
+        if(a>b){ best = sc; break; }
+        if(a<b) break;
+      }
+    }
+  }
+  return best;
+}
+
+function compareScore(a,b){
+  for(let i=0;i<Math.max(a.length,b.length);i++){
+    const av=a[i]||0, bv=b[i]||0;
+    if(av>bv) return 1;
+    if(av<bv) return -1;
+  }
+  return 0;
+}
+
+// Monte Carlo
+function monteCarlo(iters){
+  const hero = selected.hero.slice();
+  if(hero.length<2){ alert('请为你自己选择两张底牌'); return null; }
+  // consider only opponents that have cards selected; others ignored to avoid complexity
+  const opponents = [];
+  for(let i=1;i<=MAX_OPP;i++){ const p = selected.players['p'+i]; if(p.length>0) opponents.push({id:i, hand:p.slice()}); }
+  if(opponents.length===0){ alert('请至少为一位对手选择手牌'); return null; }
+  const board = selected.board.slice();
+  const known = [...hero, ...board];
+  for(const o of opponents) for(const c of o.hand) known.push(c);
+  const deck = fullDeck().filter(c=>!known.includes(c));
+  let heroWins=0, ties=0;
+  const oppWins = new Array(opponents.length).fill(0);
+  for(let it=0; it<iters; it++){
+    // shuffle deck copy
+    const deckCopy = deck.slice();
+    for(let k=deckCopy.length-1;k>0;k--){ const j=Math.floor(Math.random()*(k+1)); const t=deckCopy[k]; deckCopy[k]=deckCopy[j]; deckCopy[j]=t; }
+    // determine needed cards to fill board to 5
+    const stage = document.getElementById('stageSelect').value;
+    let needed = 0;
+    if(stage==='pre') needed = 5;
+    else needed = Math.max(0, 5 - board.length);
+    const draw = deckCopy.slice(0, needed);
+    const fullBoard = board.concat(draw).slice(0,5);
+    const hero7 = hero.concat(fullBoard);
+    const heroScore = bestHandOfSeven(hero7);
+    const scores = [];
+    for(let i=0;i<opponents.length;i++){
+      const o = opponents[i];
+      const p = o.hand;
+      const p7 = p.concat(fullBoard);
+      const s = bestHandOfSeven(p7);
+      scores.push(s);
+    }
+    // compare hero vs opponents
+    let beaten=false;
+    let tie=false;
+    for(let i=0;i<scores.length;i++){
+      const cmp = compareScore(scores[i], heroScore);
+      if(cmp>0){ beaten=true; break; }
+      if(cmp===0) tie=true;
+    }
+    if(!beaten){
+      if(tie) ties++; else heroWins++;
+    } else {
+      // find which opponent beat hero (first one with beat) - attribute win to them (approx)
+      for(let i=0;i<scores.length;i++){
+        if(compareScore(scores[i], heroScore)>0){ oppWins[i]++; break; }
+      }
+    }
+  }
+  const total = iters;
+  const heroPct = (heroWins + ties*0.5)/total * 100;
+  const oppPcts = oppWins.map(v=>v/total*100);
+  return {heroPct, oppPcts, total};
+}
+
+// Outs enumeration (exact but potentially slower)
+function enumerateOuts(){
+  const hero = selected.hero.slice();
+  if(hero.length<2){ alert('请为你自己选择两张底牌'); return null; }
+  const opponents = [];
+  for(let i=1;i<=MAX_OPP;i++){ const p = selected.players['p'+i]; if(p.length>0) opponents.push(p.slice()); }
+  if(opponents.length===0){ alert('请至少为一位对手选择手牌'); return null; }
+  const board = selected.board.slice();
+  const known = [...hero, ...board];
+  for(const p of opponents) for(const c of p) known.push(c);
+  const deck = fullDeck().filter(c=>!known.includes(c));
+
+  const stage = document.getElementById('stageSelect').value;
+  const good = new Set();
+
+  if(stage==='turn'){
+    // only river unknown
+    for(const c of deck){
+      const full = board.concat([c]).slice(0,5);
+      const hero7 = hero.concat(full); const hs = bestHandOfSeven(hero7);
+      let beaten=false;
+      for(const p of opponents){
+        const ps = bestHandOfSeven(p.concat(full));
+        if(compareScore(ps, hs)>0){ beaten=true; break; }
+      }
+      if(!beaten) good.add(c);
+    }
+    return {type:'river', count: good.size, cards: Array.from(good)};
+  } else {
+    // flop or pre: check all turn+river combinations and collect unique cards that appear in sequences that end with hero winning
+    for(let i=0;i<deck.length;i++){
+      const t = deck[i];
+      for(let j=0;j<deck.length;j++){
+        if(j===i) continue;
+        const r = deck[j];
+        const full = board.concat([t,r]).slice(0,5);
+        const hs = bestHandOfSeven(hero.concat(full));
+        let beaten=false;
+        for(const p of opponents){
+          const ps = bestHandOfSeven(p.concat(full));
+          if(compareScore(ps, hs)>0){ beaten=true; break; }
+        }
+        if(!beaten){ good.add(t); good.add(r); }
+      }
+    }
+    return {type:'turn+river', count: good.size, cards: Array.from(good)};
+  }
+}
+
+// UI actions for run and outs
+document.getElementById('runBtn').onclick = ()=>{
+  const iters = parseInt(document.getElementById('iters').value) || 2000;
+  const res = monteCarlo(iters);
+  if(!res) return;
+  document.getElementById('resultBox').style.display='block';
+  document.getElementById('winPct').textContent = res.heroPct.toFixed(2) + '%';
+  const pl = document.getElementById('playerWins'); pl.innerHTML='';
+  for(let i=0;i<res.oppPcts.length;i++){
+    const d = document.createElement('div'); d.className='small'; d.textContent = `对手 ${i+1} 胜率 ≈ ` + res.oppPcts[i].toFixed(2) + '%';
+    pl.appendChild(d);
+  }
+  // insurance
+  const pot = parseFloat(document.getElementById('pot').value) || 0;
+  const r = parseFloat(document.getElementById('rake').value) / 100 || 0;
+  const insPct = parseFloat(document.getElementById('insPct').value) / 100 || 1;
+  const W = res.heroPct/100;
+  const insured = pot * insPct;
+  const cost = (1 - W) * insured * (1 + r);
+  document.getElementById('insCost').textContent = '￥' + cost.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+  document.getElementById('insBreak').textContent = `(公式: (1 - W) × 保额 × (1 + r) ; W=${(W*100).toFixed(2)}% , 保额=￥${insured.toLocaleString()})`;
+};
+
+document.getElementById('outsBtn').onclick = ()=>{
+  const res = enumerateOuts();
+  if(!res) return;
+  document.getElementById('resultBox').style.display='block';
+  const outsBox = document.getElementById('outsBox');
+  outsBox.innerHTML = `类型: ${res.type} ; 有利补牌数量: ${res.count} 张<br/>示例牌: ` + res.cards.slice(0,12).map(c=>cardText(c)).join(' ');
+};
+
+// make sure stage change updates nothing critical
+document.getElementById('stageSelect').addEventListener('change', ()=>{ /* no-op */ });
+
+</script>
+</body>
+</html>
